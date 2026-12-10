@@ -92,6 +92,8 @@ public class Profiles extends JPanel {
         JPanel actions = new JPanel(new GridLayout(1, 2, 9, 0));
         JButton save = new RoundedButton("Save changes");
         JButton remove = new RoundedButton("Remove person");
+        remove.setForeground(new Color(160, 43, 43));
+        remove.setBackground(new Color(253, 236, 234));
         removeButton = remove;
         save.addActionListener(e -> savePerson());
         remove.addActionListener(e -> removePerson());
