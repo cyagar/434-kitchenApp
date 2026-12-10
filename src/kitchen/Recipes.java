@@ -366,21 +366,6 @@ public class Recipes extends JPanel {
                 + "\n\nNote: Pantry matches use names. Check amounts and ingredient labels.");
         instructions.setCaretPosition(0);
     }
-
-
-   /* private void addMissing() {
-        if (current == null || data == null) return;
-        int added = 0;
-        for (String raw : current.missing) {
-            String name = raw.trim();
-            if (name.isEmpty()) continue;
-            if (data.shoppingItems.stream().noneMatch(x -> Food.shoppingName(x).equalsIgnoreCase(name))) {
-                data.shoppingItems.add(AppData.encode(name)); added++;
-            }
-        }
-        AppScreens.message(this, "Shopping updated", added == 0 ? "These ingredients are already on your list."
-                : added + (added == 1 ? " ingredient added to Shopping." : " ingredients added to Shopping."));
-    }*/
     
     private void addMissing() {
         if (current == null || currentDetails == null || data == null) return;
@@ -401,7 +386,7 @@ public class Recipes extends JPanel {
             else if (inShopping) label += " (on shopping list)";
 
             JCheckBox box = new JCheckBox(label, !inPantry && !inShopping);
-            box.setActionCommand(name); // Stores the clean ingredient name without the status note
+            box.setActionCommand(name); 
             box.setOpaque(false);
             box.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 15));
             box.setAlignmentX(Component.LEFT_ALIGNMENT);
