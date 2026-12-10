@@ -218,18 +218,20 @@ public class Food extends JPanel {
         p[4] = quantity == null ? "" : Stock.format(quantity);
         p[7] = ""; // Kept in the record format for compatibility; no baseline is needed.
         p[2] = storedStatus(manualChoice);
+        boolean addsToShopping = p[3].equals("Staple") && !p[2].equals("Filled")
+                && data.shoppingItems.stream().noneMatch(x -> shoppingName(x).equalsIgnoreCase(p[0]));
+        boolean removeFromPantry = p[2].equals("Empty") && p[3].equals("Single use");
         Runnable save = () -> {
             int target = data.foods.indexOf(original);
             if (target < 0) {
                 editingItem = null; refreshData(); screens.show(content, "overview"); return;
             }
-            if (p[2].equals("Empty") && p[3].equals("Single use")) {
+            if (removeFromPantry) {
                 data.foods.remove(target);
             } else {
                 data.foods.set(target, AppData.join(p));
             }
-            if (p[3].equals("Staple") && !p[2].equals("Filled")
-                    && data.shoppingItems.stream().noneMatch(x -> shoppingName(x).equalsIgnoreCase(p[0]))) {
+            if (addsToShopping) {
                 data.shoppingItems.add(Shopping.shoppingRequest(p));
             }
             editingItem = null;
@@ -237,8 +239,11 @@ public class Food extends JPanel {
             screens.show(content, "overview");
         };
         if (!p[2].equals(parts(original)[2]) && (settings == null || settings.confirmStockChanges())) {
+        	String note = addsToShopping ? "\n\nBecause this is a staple, it will also be added to your shopping list."
+                    : removeFromPantry
+                    ? "\n\nBecause this is a single-use item, it will be removed from your pantry." : "";
             AppScreens.confirm(this, "Save stock change",
-                    "Save " + p[0] + " as " + displayStatus(p[2]) + "?", save);
+                    "Save " + p[0] + " as " + displayStatus(p[2]) + "?" + note, save);
         } else save.run();
     }
 
