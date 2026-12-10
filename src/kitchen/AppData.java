@@ -25,6 +25,27 @@ public class AppData {
         shoppingItems.add(item("Eggs", "Staple", "12", "pieces", "Fridge", ""));
         profiles.add(join("Alex", "peanuts", "vegetarian"));
         profiles.add(join("Sam", "milk", ""));
+        recipes.add(recipe("Tomato and spinach pasta", 25, 2, new String[]{"Pasta", "Tomato", "Spinach", "Olive oil"},
+                "1. Cook 200 g pasta according to the package.",
+                "2. Chop 2 tomatoes. Heat 1 tbsp olive oil in a pan; cook tomatoes for 5 minutes.",
+                "3. Add 2 cups spinach and cook until wilted. Toss with drained pasta and serve."));
+        recipes.add(recipe("Spinach omelet", 10, 1, new String[]{"Eggs", "Spinach", "Butter"},
+                "1. Beat 2 eggs.",
+                "2. Melt 1 tsp butter in a nonstick pan and wilt 1 cup spinach.",
+                "3. Add the eggs and cook over medium-low heat until set throughout. Fold and serve."));
+        recipes.add(recipe("Vegetable rice bowl", 25, 2, new String[]{"Rice", "Tomato", "Spinach", "Olive oil"},
+                "1. Cook 1 cup rice according to its package.",
+                "2. Warm 1 tbsp olive oil in a pan. Add 2 chopped tomatoes and cook until soft.",
+                "3. Add 1 cup spinach and cook until wilted. Serve over the rice."));
+        recipes.add(recipe("Banana oatmeal", 10, 1, new String[]{"Oats", "Milk", "Banana"},
+                "1. Combine half a cup oats and 1 cup milk in a saucepan.",
+                "2. Simmer, stirring, until soft.",
+                "3. Slice 1 banana over the oatmeal and serve."));
+        recipes.add(recipe("Chicken rice bowl", 30, 2, new String[]{"Chicken", "Rice", "Tomato", "Spinach"},
+                "1. Cook 1 cup rice according to its package.",
+                "2. Cut 1 lb chicken into pieces and cook in a pan until the center reaches 165 F.",
+                "3. Add 2 chopped tomatoes and 1 cup spinach. Cook until wilted and serve over rice."));
+
     }
 
     public static String item(String name, String type, String quantity, String unit, String storage, String full) {
@@ -33,6 +54,11 @@ public class AppData {
 
     public static String item(String name, String type, String quantity, String unit, String storage, String full, String status) {
         return join(name, "Uncategorized", status, type, quantity, unit, storage, full);
+    }
+    
+    public static String recipe(String title, int minutes, int servings, String[] ingredients, String... steps) {
+        return join(title, Integer.toString(minutes), Integer.toString(servings),
+                String.join("\n", ingredients), String.join("\n\n", steps));
     }
 
     // Keep the records, escaping only fields that could contain a delimiter.

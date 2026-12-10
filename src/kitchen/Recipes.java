@@ -25,15 +25,18 @@ public class Recipes extends JPanel {
     private final JTextField queryField = new JTextField();
     private final WrapText recipeTitle = new WrapText("");
     private final JLabel recipeCounts = new JLabel();
+    private final JLabel recipeMeta = new JLabel();
     private final WrapText recipeNotice = new WrapText("");
     private final WrapText instructions = new WrapText("");
     private final JScrollPane detailScroll = new JScrollPane();
     private final JButton shop = new RoundedButton("Add missing to Shopping");
+    private final JButton editRecipe = new RoundedButton("Edit recipe");
     private RecipeService.Recipe current;
     private RecipeService.RecipeDetails currentDetails;
     private boolean showingDetail;
     private boolean resettingSearch;
     private int maximumMinutes = Integer.MAX_VALUE;
+    private final Map<Integer, Integer> minutesById = new HashMap<>();
 
     public Recipes() {
         setLayout(new BorderLayout());
@@ -74,7 +77,9 @@ public class Recipes extends JPanel {
             name.setSize(textWidth, 10000);
             row.add(name, BorderLayout.NORTH);
             JLabel counts = new JLabel("<html><span style='color:#48745c'>In pantry: " + recipe.usedCount + "</span>"
-                    + "&nbsp;&nbsp; <span style='color:#b33333'>To buy: " + recipe.missing.size() + "</span></html>");
+                    + "&nbsp;&nbsp; <span style='color:#b33333'>To buy: " + recipe.missing.size() + "</span>"
+                    + "&nbsp;&nbsp; <span style='color:#4a5d54'>• " + minutesById.get(recipe.id) + " min</span></html>");
+
             counts.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 14));
             JPanel metadata = new JPanel(new BorderLayout(8, 0)); metadata.setOpaque(false);
             metadata.add(counts, BorderLayout.CENTER);
@@ -137,6 +142,10 @@ public class Recipes extends JPanel {
         recipeTitle.setForeground(new Color(32, 51, 44));
         detailBody.add(recipeTitle);
         detailBody.add(Box.createVerticalStrut(9));
+        recipeMeta.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 17));
+        recipeMeta.setForeground(new Color(32, 51, 44));
+        detailBody.add(recipeMeta);
+        detailBody.add(Box.createVerticalStrut(8));
         detailBody.add(recipeCounts);
         detailBody.add(Box.createVerticalStrut(8));
         recipeNotice.setForeground(new Color(151, 82, 13));
@@ -152,9 +161,11 @@ public class Recipes extends JPanel {
         detailScroll.setBorder(BorderFactory.createEmptyBorder());
         detailScroll.getVerticalScrollBar().setUnitIncrement(20);
         detail.add(detailScroll, BorderLayout.CENTER);
-        JPanel actions = new JPanel(new GridLayout(1, 1, 0, 8));
+        JPanel actions = new JPanel(new GridLayout(2, 1, 0, 8));
         shop.addActionListener(e -> addMissing());
+        editRecipe.addActionListener(e -> editCurrentRecipe());
         actions.add(shop); 
+        actions.add(editRecipe); 
         detail.add(actions, BorderLayout.SOUTH);
         content.add(browserPage, "results");
         content.add(detail, "detail");
@@ -180,15 +191,34 @@ public class Recipes extends JPanel {
 
     private void addRecipe() {
         if (data == null) return;
-        JTextField title = new JTextField();
-        JTextField minutes = new JTextField(), servings = new JTextField();
-        JTextArea ingredients = new JTextArea(4, 20), steps = new JTextArea(5, 20);
+        openRecipeForm("Add recipe", "Save recipe", -1, null);
+    }
+
+    private void editCurrentRecipe() {
+        if (data == null || current == null || currentDetails == null) return;
+        int index = current.id - 1000;
+        if (index >= 0 && index < data.recipes.size()) {
+            openRecipeForm("Edit recipe", "Save changes", index, currentDetails);
+        }
+    }
+
+    private void openRecipeForm(String dialogTitle, String submitLabel, int editIndex, RecipeService.RecipeDetails existing) {
+        String origTitle = existing == null ? "" : existing.title;
+        String origMin = existing == null ? "" : Integer.toString(existing.minutes);
+        String origServ = existing == null ? "" : Integer.toString(existing.servings);
+        String origIng = existing == null ? "" : String.join("\n", existing.ingredients);
+        String origSteps = existing == null ? "" : existing.instructions;
+
+        JTextField title = new JTextField(origTitle);
+        JTextField minutes = new JTextField(origMin), servings = new JTextField(origServ);
+        JTextArea ingredients = new JTextArea(origIng, 4, 20), steps = new JTextArea(origSteps, 5, 20);
         for (JTextArea area : new JTextArea[]{ingredients, steps}) {
             area.setLineWrap(true); area.setWrapStyleWord(true);
             area.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 15));
             area.setMargin(new Insets(8, 10, 8, 10));
             area.setBackground(new Color(250, 252, 250));
         }
+
         JPanel form = AppScreens.form();
         AppScreens.field(form, "Recipe name", title);
         AppScreens.field(form, "Preparation time (minutes)", minutes);
@@ -199,15 +229,40 @@ public class Recipes extends JPanel {
         AppScreens.field(form, "Ingredients (one name per line)", ingredientInput);
         ingredientInput.setPreferredSize(new Dimension(280, 110));
         ingredientInput.setMaximumSize(new Dimension(Integer.MAX_VALUE, 110));
-        form.add(AppScreens.copy("Use names such as Tomato or Rice for pantry matching."));
-        form.add(Box.createVerticalStrut(12));
+        if (existing == null) {
+            form.add(AppScreens.copy("Use names such as Tomato or Rice for pantry matching."));
+            form.add(Box.createVerticalStrut(12));
+        }
         JScrollPane stepInput = new JScrollPane(steps);
         stepInput.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         AppScreens.passWheelToPage(stepInput);
         AppScreens.field(form, "Cooking steps (include quantities)", stepInput);
         stepInput.setPreferredSize(new Dimension(280, 140));
         stepInput.setMaximumSize(new Dimension(Integer.MAX_VALUE, 140));
-        AppScreens.showForm(this, "Add recipe", form, "Save recipe", () -> {
+
+        if (editIndex >= 0) {
+            JButton deleteBtn = new RoundedButton("Delete recipe");
+            deleteBtn.setForeground(new Color(160, 43, 43));
+            deleteBtn.setBackground(new Color(253, 236, 234));
+            deleteBtn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
+            deleteBtn.addActionListener(e -> {
+                Action closeAction = deleteBtn.getRootPane().getGlassPane() instanceof JComponent
+                        ? ((JComponent) deleteBtn.getRootPane().getGlassPane()).getActionMap().get("close") : null;
+                if (closeAction != null) closeAction.actionPerformed(new ActionEvent(deleteBtn, ActionEvent.ACTION_PERFORMED, "close"));
+
+                AppScreens.confirm(this, "Delete recipe", "Delete " + origTitle + " from Recipes?", () -> {
+                    data.recipes.remove(editIndex);
+                    showingDetail = false;
+                    current = null;
+                    currentDetails = null;
+                    searchRecipes(false);
+                    screens.show(content, "results");
+                });
+            });
+            form.add(deleteBtn);
+        }
+
+        AppScreens.showForm(this, dialogTitle, form, submitLabel, () -> {
             String name = title.getText().trim(), directions = steps.getText().trim();
             if (name.isEmpty()) return "Enter a recipe name.";
             int time, portions;
@@ -224,20 +279,27 @@ public class Recipes extends JPanel {
             }
             if (unique.isEmpty()) return "Add at least one ingredient.";
             if (directions.isEmpty()) return "Add the cooking steps.";
+            int targetId = editIndex >= 0 ? 1000 + editIndex : 1000 + data.recipes.size();
             try {
                 for (RecipeService.Recipe recipe : service().findByIngredients(Collections.emptyList()))
-                    if (recipe.title.equalsIgnoreCase(name)) return "A recipe with that name already exists.";
+                    if (recipe.id != targetId && recipe.title.equalsIgnoreCase(name))
+                        return "A recipe with that name already exists.";
             } catch (Exception error) { return "Couldn't save the recipe. Try again."; }
-            int id = 1000 + data.recipes.size();
-            data.recipes.add(AppData.join(name, Integer.toString(time), Integer.toString(portions),
-                    String.join("\n", unique.values()), directions));
-            resettingSearch = true;
-            queryField.setText("");
-            resettingSearch = false;
-            maximumMinutes = Integer.MAX_VALUE;
-            filterButton.setText("Filter");
+
+            String encoded = AppData.recipe(name, time, portions,
+                    unique.values().toArray(new String[0]), directions);
+            if (editIndex >= 0) {
+                data.recipes.set(editIndex, encoded);
+            } else {
+                data.recipes.add(encoded);
+                resettingSearch = true;
+                queryField.setText("");
+                resettingSearch = false;
+                maximumMinutes = Integer.MAX_VALUE;
+                filterButton.setText("Filter");
+            }
             searchRecipes(false);
-            for (int i = 0; i < model.size(); i++) if (model.get(i).id == id) {
+            for (int i = 0; i < model.size(); i++) if (model.get(i).id == targetId) {
                 results.setSelectedIndex(i); openRecipe(model.get(i)); break;
             }
             return null;
@@ -270,7 +332,7 @@ public class Recipes extends JPanel {
         List<String> warnings = recipeWarnings(recipe);
         recipeNotice.setBackground(new Color(255, 248, 230));
         recipeNotice.setForeground(new Color(151, 82, 13));
-        recipeNotice.setText(warnings.isEmpty() ? "" : "User conflict");
+        recipeNotice.setText(warnings.isEmpty() ? "" : String.join("\n", warnings));
         recipeNotice.setVisible(!warnings.isEmpty());
     }
 
@@ -291,7 +353,7 @@ public class Recipes extends JPanel {
         return names;
     }
 
-    // Small local catalogue
+    // Small local catalog
     private void searchRecipes(boolean preserveDetail) {
         if (data == null) return;
         int previousId = current == null ? -1 : current.id;
@@ -303,6 +365,7 @@ public class Recipes extends JPanel {
             List<RecipeService.Recipe> filtered = new ArrayList<>();
             for (RecipeService.Recipe recipe : all) {
                 RecipeService.RecipeDetails details = service.getDetails(recipe.id);
+                minutesById.put(recipe.id, details.minutes);
                 if (details.minutes <= maximumMinutes && (recipe.title.toLowerCase(Locale.ROOT).contains(query)
                         || details.ingredients.stream().anyMatch(name -> name.toLowerCase(Locale.ROOT).contains(query))))
                     filtered.add(recipe);
@@ -333,7 +396,7 @@ public class Recipes extends JPanel {
             recipeTitle.setText(recipe.title);
             updateCounts();
             displayRecipe(details);
-            shop.setEnabled(!recipe.missing.isEmpty()); 
+            shop.setEnabled(true);
             results.setSelectedValue(recipe, true);
             screens.show(content, "detail");
             detailScroll.getVerticalScrollBar().setValue(0);
@@ -344,8 +407,8 @@ public class Recipes extends JPanel {
     
     private void displayRecipe(RecipeService.RecipeDetails full) {
         currentDetails = full;
+        recipeMeta.setText("Ready in " + full.minutes + " min   •   Serves " + full.servings);
         String text = full.instructions == null ? "" : full.instructions.trim();
-        List<String> conflicts = current == null ? Collections.emptyList() : recipeWarnings(current);
 
         StringBuilder ingredientBlock = new StringBuilder("Ingredients:\n");
         if (full.ingredients == null || full.ingredients.isEmpty()) {
@@ -357,14 +420,13 @@ public class Recipes extends JPanel {
                                .append(inPantry ? " — in pantry" : " — to buy")
                                .append("\n");
             }
-        }
-
-        instructions.setText("Ready in " + full.minutes + " min     •     Serves " + full.servings
-                + (conflicts.isEmpty() ? "" : "\n\n" + String.join("\n", conflicts))
-                + "\n\n" + ingredientBlock.toString().trim()
+        } 
+        
+        instructions.setText(ingredientBlock.toString().trim()
                 + "\n\nInstructions:\n" + (text.isEmpty() ? "No instructions are bundled for this recipe." : text)
                 + "\n\nNote: Pantry matches use names. Check amounts and ingredient labels.");
         instructions.setCaretPosition(0);
+        
     }
     
     private void addMissing() {
