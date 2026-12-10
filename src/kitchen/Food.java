@@ -118,11 +118,33 @@ public class Food extends JPanel {
         addSection(fields, "Stock status");
         JPanel manual = statusButtons(displayStatus(p[2]));
         fields.add(manual);
-        fields.add(Box.createVerticalStrut(8));
-        addInfo(fields, "Choose a status; quantity does not change it automatically.");
         fields.add(Box.createVerticalStrut(15));
         List<String> alerts = FoodAlerts.warningsFor(p[0], data.profiles);
-        addSection(fields, alerts.isEmpty() ? "User notices" : "User conflict");
+        addSection(fields, alerts.isEmpty() ? "User notices" : "User conflict");        
+        remaining.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override
+            public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                checkQuantity();
+            }
+
+            @Override
+            public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                checkQuantity();
+            }
+
+            @Override
+            public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                checkQuantity();
+            }
+            
+            private void checkQuantity() {
+                String text = remaining.getText().trim();
+                Double quantity = Stock.parse(text);
+                if (quantity != null && quantity == 0.0) {
+                	((JToggleButton) manual.getComponent(2)).doClick();
+                }
+            }
+        });
         WrapText warning = new WrapText(alerts.isEmpty()
                 ? "No name-based warnings found. Always verify ingredient and allergy labels."
                 : String.join("\n\n", alerts) + "\n\nCheck actual labels and cross-contact before serving.");
