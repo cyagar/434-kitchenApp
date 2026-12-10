@@ -29,7 +29,6 @@ public class Recipes extends JPanel {
     private final WrapText instructions = new WrapText("");
     private final JScrollPane detailScroll = new JScrollPane();
     private final JButton shop = new RoundedButton("Add missing to Shopping");
-    private final JButton ingredientsButton = new RoundedButton("Check ingredients");
     private RecipeService.Recipe current;
     private RecipeService.RecipeDetails currentDetails;
     private boolean showingDetail;
@@ -153,10 +152,9 @@ public class Recipes extends JPanel {
         detailScroll.setBorder(BorderFactory.createEmptyBorder());
         detailScroll.getVerticalScrollBar().setUnitIncrement(20);
         detail.add(detailScroll, BorderLayout.CENTER);
-        JPanel actions = new JPanel(new GridLayout(2, 1, 0, 8));
+        JPanel actions = new JPanel(new GridLayout(1, 1, 0, 8));
         shop.addActionListener(e -> addMissing());
-        ingredientsButton.addActionListener(e -> showIngredients());
-        actions.add(shop); actions.add(ingredientsButton);
+        actions.add(shop); 
         detail.add(actions, BorderLayout.SOUTH);
         content.add(browserPage, "results");
         content.add(detail, "detail");
@@ -170,7 +168,7 @@ public class Recipes extends JPanel {
             public void removeUpdate(DocumentEvent e) { changed(); }
             public void changedUpdate(DocumentEvent e) { changed(); }
         });
-        shop.setEnabled(false); ingredientsButton.setEnabled(false);
+        shop.setEnabled(false); 
     }
 
     public void setAppData(AppData data) { this.data = data; searchRecipes(false); }
@@ -335,7 +333,7 @@ public class Recipes extends JPanel {
             recipeTitle.setText(recipe.title);
             updateCounts();
             displayRecipe(details);
-            shop.setEnabled(!recipe.missing.isEmpty()); ingredientsButton.setEnabled(true);
+            shop.setEnabled(!recipe.missing.isEmpty()); 
             results.setSelectedValue(recipe, true);
             screens.show(content, "detail");
             detailScroll.getVerticalScrollBar().setValue(0);
@@ -343,19 +341,34 @@ public class Recipes extends JPanel {
             AppScreens.message(this, "Recipe unavailable", "Return to the list and choose another recipe.");
         }
     }
-
+    
     private void displayRecipe(RecipeService.RecipeDetails full) {
         currentDetails = full;
         String text = full.instructions == null ? "" : full.instructions.trim();
         List<String> conflicts = current == null ? Collections.emptyList() : recipeWarnings(current);
+
+        StringBuilder ingredientBlock = new StringBuilder("Ingredients:\n");
+        if (full.ingredients == null || full.ingredients.isEmpty()) {
+            ingredientBlock.append("• None listed");
+        } else {
+            for (String name : full.ingredients) {
+                boolean inPantry = current != null && current.used.contains(name);
+                ingredientBlock.append("• ").append(name)
+                               .append(inPantry ? " — in pantry" : " — to buy")
+                               .append("\n");
+            }
+        }
+
         instructions.setText("Ready in " + full.minutes + " min     •     Serves " + full.servings
                 + (conflicts.isEmpty() ? "" : "\n\n" + String.join("\n", conflicts))
-                + "\n\n" + (text.isEmpty() ? "No instructions are bundled for this recipe." : text)
+                + "\n\n" + ingredientBlock.toString().trim()
+                + "\n\nInstructions:\n" + (text.isEmpty() ? "No instructions are bundled for this recipe." : text)
                 + "\n\nNote: Pantry matches use names. Check amounts and ingredient labels.");
         instructions.setCaretPosition(0);
     }
 
-    private void addMissing() {
+
+   /* private void addMissing() {
         if (current == null || data == null) return;
         int added = 0;
         for (String raw : current.missing) {
@@ -367,18 +380,53 @@ public class Recipes extends JPanel {
         }
         AppScreens.message(this, "Shopping updated", added == 0 ? "These ingredients are already on your list."
                 : added + (added == 1 ? " ingredient added to Shopping." : " ingredients added to Shopping."));
-    }
-    private void showIngredients() {
-        if (currentDetails == null) {
-            AppScreens.message(this, "Ingredients", "Open a recipe to view its ingredients.");
-            return;
-        }
+    }*/
+    
+    private void addMissing() {
+        if (current == null || currentDetails == null || data == null) return;
+
         JPanel body = AppScreens.form();
-        for (String name : currentDetails.ingredients) {
-            body.add(AppScreens.copy(name + (current.used.contains(name) ? " — in pantry" : " — to buy")));
-            body.add(Box.createVerticalStrut(10));
+        List<JCheckBox> boxes = new ArrayList<>();
+
+        for (String raw : currentDetails.ingredients) {
+            String name = raw.trim();
+            if (name.isEmpty()) continue;
+
+            boolean inPantry = current.used.contains(name);
+            boolean inShopping = data.shoppingItems.stream().anyMatch(x -> Food.shoppingName(x).equalsIgnoreCase(name));
+
+            String label = name;
+            if (inPantry && inShopping) label += " (in pantry & shopping list)";
+            else if (inPantry) label += " (in pantry)";
+            else if (inShopping) label += " (on shopping list)";
+
+            JCheckBox box = new JCheckBox(label, !inPantry && !inShopping);
+            box.setActionCommand(name); // Stores the clean ingredient name without the status note
+            box.setOpaque(false);
+            box.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 15));
+            box.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+            boxes.add(box);
+            body.add(box);
+            body.add(Box.createVerticalStrut(8));
         }
-        body.add(AppScreens.copy("Note: Check that you have enough. Quantities are listed in the cooking steps."));
-        AppScreens.showForm(this, "Recipe ingredients", body, "Back to recipe", () -> null);
+
+        AppScreens.showForm(this, "Add ingredients to Shopping", body, "Add selected", () -> {
+            List<String> added = new ArrayList<>();
+            for (JCheckBox box : boxes) {
+                if (box.isSelected()) {
+                    String name = box.getActionCommand();
+                    if (data.shoppingItems.stream().noneMatch(x -> Food.shoppingName(x).equalsIgnoreCase(name))) {
+                        data.shoppingItems.add(AppData.encode(name));
+                        added.add(name);
+                    }
+                }
+            }
+            AppScreens.message(this, "Shopping updated", added.isEmpty()
+                    ? "No new ingredients were added."
+                    : "Added to Shopping:\n• " + String.join("\n• ", added));
+            return null;
+        });
     }
+
 }
