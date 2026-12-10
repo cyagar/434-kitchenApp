@@ -22,7 +22,7 @@ public class Shopping extends JPanel {
     private final Set<String> checked = new HashSet<>();
     private final JLabel listSummary = new JLabel("Add your first shopping item below.");
     private final JButton movePurchased = new RoundedButton("Move purchased to Pantry");
-    private final JButton removeSelected = new RoundedButton("Remove checked items");
+    private final JButton editSelected  = new RoundedButton("Edit checked items");
     private final JCheckBox selectAll = new JCheckBox("Select all");
 
     public Shopping() {
@@ -134,9 +134,9 @@ public class Shopping extends JPanel {
         movePurchased.setBackground(new Color(35, 116, 81));
         movePurchased.setForeground(Color.WHITE);
         movePurchased.addActionListener(event -> sendToFood());
-        removeSelected.addActionListener(event -> removeItem());
+        editSelected .addActionListener(event -> editItem());
         buttons.add(movePurchased);
-        buttons.add(removeSelected);
+        buttons.add(editSelected );
         add(buttons, BorderLayout.SOUTH);
         updateSelectAll();
     }
@@ -171,7 +171,7 @@ public class Shopping extends JPanel {
     private void updateSelectAll() {
         selectAll.setSelected(model.size() > 0 && checked.size() == model.size());
         movePurchased.setEnabled(!checked.isEmpty());
-        removeSelected.setEnabled(!checked.isEmpty());
+        editSelected .setEnabled(!checked.isEmpty());
         movePurchased.setText("Move purchased to Pantry" + (checked.isEmpty() ? "" : " (" + checked.size() + ")"));
         listSummary.setText(model.isEmpty() ? "Your shopping list is empty." : model.size() + (model.size() == 1 ? " item / " : " items / ") + checked.size() + " purchased");
     }
@@ -215,15 +215,97 @@ public class Shopping extends JPanel {
             return null;
         });
     }
+    
+    private void editItem() {
+        java.util.List<String> targets = new ArrayList<>(checked);
+        java.util.List<JTextField> names = new ArrayList<>(), quantities = new ArrayList<>();
+        java.util.List<JComboBox<String>> types = new ArrayList<>(), units = new ArrayList<>(), storage = new ArrayList<>();
+        Set<String> toRemove = new HashSet<>();
+        JPanel form = AppScreens.form();
 
-    private void removeItem() {
-        if (data == null || checked.isEmpty()) return;
-        java.util.List<String> toRemove = new ArrayList<>(checked);
-        AppScreens.confirm(this, "Remove shopping items",
-                "Remove " + toRemove.size() + " item(s) from the list?", () -> {
-            data.shoppingItems.removeAll(toRemove);
-            checked.removeAll(toRemove);
+        for (String raw : targets) {
+            String[] p = Food.parts(raw);
+            boolean detailed = AppData.fields(raw).length >= 7;
+            String initialName = Food.shoppingName(raw);
+
+            JTextField entry = new JTextField(initialName);
+            JTextField quantity = new JTextField(detailed ? p[4] : "");
+            JComboBox<String> type = new JComboBox<>(new String[]{"Staple", "Single use"});
+            JComboBox<String> unit = new JComboBox<>(Stock.units());
+            JComboBox<String> place = new JComboBox<>(new String[]{"Fridge", "Freezer", "Cabinet"});
+            if (detailed) {
+                type.setSelectedItem(p[3]);
+                unit.setSelectedItem(p[5].isEmpty() ? "other / none" : p[5]);
+                place.setSelectedItem(p[6]);
+            }
+            names.add(entry); quantities.add(quantity); types.add(type); units.add(unit); storage.add(place);
+
+            boolean startOpen = targets.size() == 1;
+            JButton header = new RoundedButton((startOpen ? "▾  " : "▸  ") + initialName);
+            header.setHorizontalAlignment(SwingConstants.LEFT);
+            header.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
+
+            JPanel drawer = AppScreens.form();
+            drawer.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 4));
+            drawer.setVisible(startOpen);
+            AppScreens.field(drawer, "Item name", entry);
+            AppScreens.field(drawer, "Type", type);
+            AppScreens.field(drawer, "Quantity to buy (optional)", quantity);
+            AppScreens.field(drawer, "Unit", unit);
+            AppScreens.field(drawer, "Store in", place);
+
+            JButton removeBtn = new RoundedButton("Remove from shopping list");
+            removeBtn.setForeground(new Color(160, 43, 43));
+            removeBtn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+            drawer.add(removeBtn);
+
+            header.addActionListener(e -> {
+                drawer.setVisible(!drawer.isVisible());
+                String title = entry.getText().trim().isEmpty() ? initialName : entry.getText().trim();
+                header.setText((drawer.isVisible() ? "▾  " : "▸  ") + title);
+                form.revalidate(); form.repaint();
+            });
+            removeBtn.addActionListener(e -> {
+                toRemove.add(raw);
+                drawer.setVisible(false);
+                String title = entry.getText().trim().isEmpty() ? initialName : entry.getText().trim();
+                header.setText("✕  " + title + " (will be removed)");
+                header.setEnabled(false);
+                form.revalidate(); form.repaint();
+            });
+
+            form.add(header);
+            form.add(drawer);
+            form.add(Box.createVerticalStrut(8));
+        }
+
+        AppScreens.showForm(this, targets.size() == 1 ? "Edit shopping item" : "Edit shopping items", form, "Save changes", () -> {
+            if (!data.shoppingItems.containsAll(targets)) return "Your list changed. Reopen edit.";
+            java.util.List<String> updatedList = new ArrayList<>(data.shoppingItems);
+            updatedList.removeAll(toRemove);
+
+            for (int i = 0; i < targets.size(); i++) {
+                String raw = targets.get(i);
+                if (toRemove.contains(raw)) continue;
+
+                String name = names.get(i).getText().trim(), amount = quantities.get(i).getText().trim();
+                Double numeric = Stock.parse(amount);
+                if (name.isEmpty()) return "Enter an item name.";
+                if (!amount.isEmpty() && (numeric == null || numeric <= 0)) return name + ": enter a quantity greater than 0.";
+
+                String norm = numeric == null ? "" : Stock.format(numeric);
+                updatedList.set(updatedList.indexOf(raw), AppData.item(name, types.get(i).getSelectedItem().toString(), norm,
+                        Stock.unitLabel(units.get(i).getSelectedItem().toString()), storage.get(i).getSelectedItem().toString(), norm));
+            }
+
+            Set<String> seen = new HashSet<>();
+            for (String item : updatedList)
+                if (!seen.add(Food.shoppingName(item).toLowerCase())) return "Duplicate item on list: " + Food.shoppingName(item);
+
+            data.shoppingItems.clear(); data.shoppingItems.addAll(updatedList);
+            checked.clear(); checked.addAll(updatedList); 
             refreshData();
+            return null;
         });
     }
 
@@ -280,7 +362,23 @@ public class Shopping extends JPanel {
             String name = Food.parts(replacement)[0];
             int index = -1;
             for (int i = 0; i < foods.size(); i++) if (Food.parts(foods.get(i))[0].equalsIgnoreCase(name)) { index = i; break; }
-            if (index >= 0) foods.set(index, replacement); else foods.add(replacement);
+            if (index >= 0) {
+                String[] oldParts = Food.parts(foods.get(index));
+                String[] newParts = Food.parts(replacement);
+                Double oldQty = Stock.parse(oldParts[4]);
+                Double newQty = Stock.parse(newParts[4]);
+
+                if (oldQty != null || newQty != null) {
+                    double sum = (oldQty == null ? 0.0 : oldQty) + (newQty == null ? 0.0 : newQty);
+                    String total = Stock.format(sum);
+                    newParts[4] = total;
+
+                    Double oldFull = Stock.parse(oldParts[7]);
+                    newParts[7] = (oldFull == null || sum > oldFull) ? total : oldParts[7];
+                    replacement = AppData.join(newParts);
+                }
+                foods.set(index, replacement);
+            } else foods.add(replacement);
         }
         data.foods.clear(); data.foods.addAll(foods);
         data.shoppingItems.removeAll(originals); checked.removeAll(originals);
