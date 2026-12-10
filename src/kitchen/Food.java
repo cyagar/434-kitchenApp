@@ -98,7 +98,6 @@ public class Food extends JPanel {
         details.setBorder(new EmptyBorder(0, 0, 0, 0));
         JPanel top = new JPanel(new BorderLayout(10, 0));
         JButton back = new RoundedButton("← Back");
-        back.addActionListener(e -> screens.show(content, "overview"));
         top.add(back, BorderLayout.WEST);
         JTextArea title = AppScreens.copy(p[0]);
         title.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 19));
@@ -119,6 +118,16 @@ public class Food extends JPanel {
         JPanel manual = statusButtons(displayStatus(p[2]));
         fields.add(manual);
         fields.add(Box.createVerticalStrut(15));
+        back.addActionListener(e -> {
+            boolean dirty = !p[4].equals(remaining.getText().trim())
+                    || !displayStatus(p[2]).equals(chosenStatus(manual));
+            Runnable goBack = () -> {
+                editingItem = null;
+                screens.show(content, "overview");
+            };
+            if (dirty) AppScreens.confirm(this, "Discard changes", "Discard unsaved changes?", goBack);
+            else goBack.run();
+        });
         List<String> alerts = FoodAlerts.warningsFor(p[0], data.profiles);
         addSection(fields, alerts.isEmpty() ? "User notices" : "User conflict");        
         remaining.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
