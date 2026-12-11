@@ -110,7 +110,7 @@ public class Food extends JPanel {
         addInfo(fields, "Type: " + p[3] + "      Storage: " + p[6]);
         JTextField remaining = new JTextField(p[4]);
         remaining.setMaximumSize(new Dimension(Integer.MAX_VALUE, 43));
-        addSection(fields, "Quantity remaining (optional)");
+        addSection(fields, "Quantity remaining ");
         addInfo(fields, p[5].isEmpty() ? "Quantity is separate from stock status." : "Unit: " + p[5]);
         fields.add(remaining);
         fields.add(Box.createVerticalStrut(11));
@@ -434,7 +434,7 @@ public class Food extends JPanel {
         JPanel form = AppScreens.form();
         AppScreens.field(form, "Name", name);
         AppScreens.field(form, "Type", type);
-        AppScreens.field(form, "Quantity (optional)", quantity);
+        AppScreens.field(form, "Quantity", quantity);
         AppScreens.field(form, "Unit", unit);
         AppScreens.field(form, "Storage", storage);
         form.add(AppScreens.copy("Stock status"));

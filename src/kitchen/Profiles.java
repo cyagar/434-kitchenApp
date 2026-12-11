@@ -1,6 +1,7 @@
 package kitchen;
 
 import java.awt.*;
+import java.util.*;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
@@ -15,8 +16,15 @@ public class Profiles extends JPanel {
     private final JPanel content = new JPanel(screens);
     private final JPanel memberCards = AppScreens.form();
     private final JTextField nameField = new JTextField();
-    private final JTextArea allergiesField = new JTextArea(4, 16);
-    private final JTextArea dietField = new JTextArea(4, 16);
+    private static final String[] ALLERGIES = {
+            "Peanuts", "Tree nuts", "Milk", "Eggs", "Wheat", "Soy", "Fish", "Shellfish", "Sesame"
+    };
+    private static final String[] DIETS = {
+            "Vegetarian", "Vegan", "Pescatarian", "Gluten-free", "Dairy-free", "Egg-free",
+            "Nut-free", "Halal", "Kosher", "No seafood", "No beef", "No red meat"
+    };
+    private final JPanel allergiesChoices = new JPanel(new GridLayout(0, 2, 8, 8));
+    private final JPanel dietChoices = new JPanel(new GridLayout(0, 2, 8, 8));
     private final JLabel editingTitle = new JLabel("Person details");
     private JScrollPane editScroll;
 
@@ -65,21 +73,15 @@ public class Profiles extends JPanel {
         fields.add(Box.createVerticalStrut(20));
 
         addHeading(fields, "Allergies");
-        addDescription(fields, "Enter allergens separated by commas, such as peanuts, milk, shellfish.");
-        configureArea(allergiesField);
-        JScrollPane allergiesScroll = new JScrollPane(allergiesField);
-        allergiesScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        AppScreens.passWheelToPage(allergiesScroll);
-        fields.add(allergiesScroll);
+        addDescription(fields, "Select all that apply. Leave everything unchecked if none.");
+        configureChecklist(allergiesChoices);
+        fields.add(allergiesChoices);
         fields.add(Box.createVerticalStrut(20));
 
         addHeading(fields, "Dietary restrictions");
-        addDescription(fields, "Enter restrictions separated by commas, such as vegetarian, vegan, gluten-free.");
-        configureArea(dietField);
-        JScrollPane dietScroll = new JScrollPane(dietField);
-        dietScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        AppScreens.passWheelToPage(dietScroll);
-        fields.add(dietScroll);
+        addDescription(fields, "Select all that apply.");
+        configureChecklist(dietChoices);
+        fields.add(dietChoices);
         fields.add(Box.createVerticalStrut(15));
         addDescription(fields, "\u26A0 Pantry alerts are possible matches based on names. Always check full ingredient labels.");
 
@@ -107,12 +109,55 @@ public class Profiles extends JPanel {
         screens.show(content, "members");
     }
 
-    private static void configureArea(JTextArea area) {
-        area.setLineWrap(true);
-        area.setWrapStyleWord(true);
-        area.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 15));
-        area.setMargin(new Insets(8, 9, 8, 9));
-        area.setRows(4);
+    private static void configureChecklist(JPanel panel) {
+        panel.setBackground(Color.WHITE);
+        panel.setOpaque(false);
+        panel.setAlignmentX(Component.LEFT_ALIGNMENT);
+    }
+
+    // Preserves old custom choices as extra checkboxes when opening an existing profile.
+    private static void populateChecklist(JPanel panel, String[] standard, String saved) {
+        panel.removeAll();
+        LinkedHashMap<String, String> choices = new LinkedHashMap<>();
+        for (String option : standard) choices.put(optionKey(option), option);
+        for (String stored : saved.split("[,;\n]+")) {
+            String value = stored.trim();
+            if (!value.isEmpty()) choices.putIfAbsent(optionKey(value), value);
+        }
+        Set<String> checked = optionSet(saved);
+        for (Map.Entry<String, String> option : choices.entrySet()) {
+            JCheckBox box = new JCheckBox(option.getValue(), checked.contains(option.getKey()));
+            box.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 15));
+            box.setOpaque(false);
+            box.setFocusPainted(false);
+            panel.add(box);
+        }
+        int height = ((panel.getComponentCount() + 1) / 2) * 38;
+        panel.setPreferredSize(new Dimension(290, height));
+        panel.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
+        panel.revalidate();
+        panel.repaint();
+    }
+
+    private static String optionKey(String text) {
+        return text.trim().toLowerCase(Locale.ROOT).replace('-', ' ').replaceAll("\\s+", " ");
+    }
+
+    private static Set<String> optionSet(String csv) {
+        Set<String> result = new LinkedHashSet<>();
+        for (String option : csv.split("[,;\n]+")) {
+            if (!option.trim().isEmpty()) result.add(optionKey(option));
+        }
+        return result;
+    }
+
+    private static String selectedOptions(JPanel panel) {
+        java.util.List<String> selected = new ArrayList<>();
+        for (Component component : panel.getComponents()) {
+            JCheckBox box = (JCheckBox) component;
+            if (box.isSelected()) selected.add(box.getText());
+        }
+        return String.join(", ", selected);
     }
 
     private static void addHeading(JPanel column, String text) {
@@ -172,10 +217,8 @@ public class Profiles extends JPanel {
         removeButton.setEnabled(true);
         String[] values = unpack(data.profiles.get(index));
         nameField.setText(values[0]);
-        allergiesField.setText(values[1]);
-        dietField.setText(values[2]);
-        allergiesField.setCaretPosition(0);
-        dietField.setCaretPosition(0);
+        populateChecklist(allergiesChoices, ALLERGIES, values[1]);
+        populateChecklist(dietChoices, DIETS, values[2]);
         editingTitle.setText("Edit " + values[0]);
         screens.show(content, "details");
         editScroll.getVerticalScrollBar().setValue(0);
@@ -194,20 +237,20 @@ public class Profiles extends JPanel {
     private boolean isDirty() {
         if (data == null) return false;
         if (selectedIndex < 0) return !nameField.getText().trim().isEmpty()
-                || !allergiesField.getText().trim().isEmpty() || !dietField.getText().trim().isEmpty();
+                || !selectedOptions(allergiesChoices).isEmpty() || !selectedOptions(dietChoices).isEmpty();
         if (selectedIndex >= data.profiles.size()) return false;
         String[] values = unpack(data.profiles.get(selectedIndex));
         return !values[0].equals(nameField.getText().trim())
-                || !values[1].equals(allergiesField.getText().trim())
-                || !values[2].equals(dietField.getText().trim());
+                || !optionSet(values[1]).equals(optionSet(selectedOptions(allergiesChoices)))
+                || !optionSet(values[2]).equals(optionSet(selectedOptions(dietChoices)));
     }
 
     private void addPerson() {
         if (data == null) return;
         selectedIndex = -1;
         nameField.setText("");
-        allergiesField.setText("");
-        dietField.setText("");
+        populateChecklist(allergiesChoices, ALLERGIES, "");
+        populateChecklist(dietChoices, DIETS, "");
         editingTitle.setText("Add a person");
         removeButton.setEnabled(false);
         screens.show(content, "details");
@@ -231,8 +274,8 @@ public class Profiles extends JPanel {
     private void savePerson() {
         if (data == null || selectedIndex >= data.profiles.size()) return;
         String name = nameField.getText().trim();
-        String allergies = allergiesField.getText().trim();
-        String diet = dietField.getText().trim();
+        String allergies = selectedOptions(allergiesChoices);
+        String diet = selectedOptions(dietChoices);
         if (!validName(name, selectedIndex)) return;
         if (selectedIndex < 0) {
             data.profiles.add(pack(name, allergies, diet));

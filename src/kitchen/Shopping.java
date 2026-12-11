@@ -196,7 +196,7 @@ public class Shopping extends JPanel {
         JPanel form = AppScreens.form();
         AppScreens.field(form, "Item name", entry);
         AppScreens.field(form, "Type", type);
-        AppScreens.field(form, "Quantity to buy (optional)", quantity);
+        AppScreens.field(form, "Quantity to buy", quantity);
         AppScreens.field(form, "Unit", unit);
         AppScreens.field(form, "Store in", storage);
         form.add(AppScreens.copy("Note: These details carry over to Pantry after you purchase the item."));
@@ -250,7 +250,7 @@ public class Shopping extends JPanel {
             drawer.setVisible(startOpen);
             AppScreens.field(drawer, "Item name", entry);
             AppScreens.field(drawer, "Type", type);
-            AppScreens.field(drawer, "Quantity to buy (optional)", quantity);
+            AppScreens.field(drawer, "Quantity to buy", quantity);
             AppScreens.field(drawer, "Unit", unit);
             AppScreens.field(drawer, "Store in", place);
 
@@ -332,7 +332,7 @@ public class Shopping extends JPanel {
             JComboBox<String> place = new JComboBox<>(new String[]{"Fridge", "Freezer", "Cabinet"});
             type.setSelectedItem(p[3]); unit.setSelectedItem(p[5].isEmpty() ? "other / none" : p[5]); place.setSelectedItem(p[6]);
             quantities.add(quantity); types.add(type); units.add(unit); storage.add(place);
-            AppScreens.field(form, "Purchased quantity (optional)", quantity);
+            AppScreens.field(form, "Purchased quantity", quantity);
             AppScreens.field(form, "Unit", unit); AppScreens.field(form, "Type", type); AppScreens.field(form, "Store in", place);
         }
         form.add(AppScreens.copy("Note: Purchased items are marked Full. Review their quantity and storage before moving."));
