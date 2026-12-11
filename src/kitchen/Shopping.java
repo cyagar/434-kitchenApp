@@ -185,6 +185,40 @@ public class Shopping extends JPanel {
         updateSelectAll();
     }
 
+    private static JPanel compactField(String label, JComponent input) {
+        JPanel column = new JPanel();
+        column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
+        column.setOpaque(false);
+
+        JLabel heading = new JLabel(label);
+        heading.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
+        heading.setForeground(new Color(32, 51, 44));
+        heading.setAlignmentX(Component.LEFT_ALIGNMENT);
+        heading.setLabelFor(input);
+        column.add(heading);
+        column.add(Box.createVerticalStrut(4));
+
+        input.setAlignmentX(Component.LEFT_ALIGNMENT);
+        input.setPreferredSize(new Dimension(140, 40));
+        input.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+        if (input instanceof JComboBox)
+            ((JComboBox<?>) input).setLightWeightPopupEnabled(false);
+        column.add(input);
+        return column;
+    }
+
+    private static JPanel compactRow(
+            String leftLabel, JComponent left,
+            String rightLabel, JComponent right) {
+        JPanel row = new JPanel(new GridLayout(1, 2, 10, 0));
+        row.setOpaque(false);
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 70));
+        row.add(compactField(leftLabel, left));
+        row.add(compactField(rightLabel, right));
+        return row;
+    }
+
     private void addItem() {
         if (data == null) return;
 
@@ -195,11 +229,11 @@ public class Shopping extends JPanel {
         JComboBox<String> storage = new JComboBox<>(new String[]{"Fridge", "Freezer", "Cabinet"});
         JPanel form = AppScreens.form();
         AppScreens.field(form, "Item name", entry);
-        AppScreens.field(form, "Type", type);
-        AppScreens.field(form, "Quantity to buy", quantity);
-        AppScreens.field(form, "Unit", unit);
-        AppScreens.field(form, "Store in", storage);
-        form.add(AppScreens.copy("Note: These details carry over to Pantry after you purchase the item."));
+        form.add(compactRow("Type", type, "Storage", storage));
+        form.add(Box.createVerticalStrut(10));
+        form.add(compactRow("Quantity to buy", quantity, "Unit", unit));
+        form.add(Box.createVerticalStrut(10));
+        form.add(AppScreens.copy("Details carry over to Pantry after purchase."));
         AppScreens.showForm(this, "New shopping item", form, "Save to Shopping", () -> {
             String name = entry.getText().trim(), amount = quantity.getText().trim();
             Double numeric = Stock.parse(amount);
@@ -249,10 +283,10 @@ public class Shopping extends JPanel {
             drawer.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 4));
             drawer.setVisible(startOpen);
             AppScreens.field(drawer, "Item name", entry);
-            AppScreens.field(drawer, "Type", type);
-            AppScreens.field(drawer, "Quantity to buy", quantity);
-            AppScreens.field(drawer, "Unit", unit);
-            AppScreens.field(drawer, "Store in", place);
+            drawer.add(compactRow("Type", type, "Storage", place));
+            drawer.add(Box.createVerticalStrut(10));
+            drawer.add(compactRow("Quantity to buy", quantity, "Unit", unit));
+            drawer.add(Box.createVerticalStrut(14));
 
             JButton removeBtn = new RoundedButton("Remove from shopping list");
             removeBtn.setForeground(new Color(160, 43, 43));

@@ -423,6 +423,44 @@ public class Food extends JPanel {
         return FoodAlerts.warningsFor(parts(visibleItems.get(index))[0], data.profiles);
     }
 
+
+    private static JPanel compactField(
+            String label, JComponent input) {
+
+        JPanel column = new JPanel();
+        column.setLayout(
+            new BoxLayout(column, BoxLayout.Y_AXIS)
+        );
+        column.setOpaque(false);
+
+        JLabel heading = new JLabel(label);
+        heading.setFont(new Font(
+            Font.SANS_SERIF, Font.BOLD, 14
+        ));
+        heading.setForeground(new Color(32, 51, 44));
+        heading.setAlignmentX(Component.LEFT_ALIGNMENT);
+        heading.setLabelFor(input);
+
+        column.add(heading);
+        column.add(Box.createVerticalStrut(4));
+
+        input.setAlignmentX(Component.LEFT_ALIGNMENT);
+        input.setPreferredSize(new Dimension(140, 40));
+        input.setMaximumSize(
+            new Dimension(Integer.MAX_VALUE, 40)
+        );
+
+        if (input instanceof JComboBox) {
+            ((JComboBox<?>) input)
+                .setLightWeightPopupEnabled(false);
+        }
+
+        column.add(input);
+
+        return column;
+    }
+
+
     private void addFood() {
         if (data == null) return;
         JTextField name = new JTextField();
@@ -432,16 +470,48 @@ public class Food extends JPanel {
         JComboBox<String> storage = new JComboBox<>(new String[]{"Fridge", "Freezer", "Cabinet"});
         JPanel manual = statusButtons("Full");
         JPanel form = AppScreens.form();
+
         AppScreens.field(form, "Name", name);
-        AppScreens.field(form, "Type", type);
-        AppScreens.field(form, "Quantity", quantity);
-        AppScreens.field(form, "Unit", unit);
-        AppScreens.field(form, "Storage", storage);
+
+        // Type and Storage on the same row
+        JPanel firstRow = new JPanel(new GridLayout(1, 2, 10, 0));
+        firstRow.setOpaque(false);
+        firstRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        firstRow.setMaximumSize(
+            new Dimension(Integer.MAX_VALUE, 70)
+        );
+
+        firstRow.add(compactField("Type", type));
+        firstRow.add(compactField("Storage", storage));
+
+        form.add(firstRow);
+        form.add(Box.createVerticalStrut(10));
+
+        // Quantity and Unit on the same row
+        JPanel secondRow = new JPanel(new GridLayout(1, 2, 10, 0));
+        secondRow.setOpaque(false);
+        secondRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        secondRow.setMaximumSize(
+            new Dimension(Integer.MAX_VALUE, 70)
+        );
+
+        secondRow.add(compactField("Quantity", quantity));
+        secondRow.add(compactField("Unit", unit));
+
+        form.add(secondRow);
+        form.add(Box.createVerticalStrut(10));
+
+        // Stock status
         form.add(AppScreens.copy("Stock status"));
-        form.add(Box.createVerticalStrut(7));
+        form.add(Box.createVerticalStrut(4));
         form.add(manual);
-        form.add(Box.createVerticalStrut(12));
-        form.add(AppScreens.copy("Note: Staples stay in Pantry when empty. Low or empty staples are added to Shopping automatically."));
+        form.add(Box.createVerticalStrut(8));
+
+        // Shorter explanation
+        form.add(AppScreens.copy(
+            "Low/empty staples are added to Shopping."
+        ));
+
         AppScreens.showForm(this, "Add pantry item", form, "Add to Pantry", () -> {
             String entered = name.getText().trim();
             String amount = quantity.getText().trim();
